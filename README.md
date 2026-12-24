@@ -63,3 +63,16 @@ Windows 下也可直接双击 `启动平台.bat`，按菜单选择 MySQL 模式�
 ## 说明
 
 本项目为智能系统开发课程期末大作业，申报轨道 B（AI 辅助）。系统设计、数据模型、算法参数与界面打磨由本人完成，AI 参与工程骨架与样板代码。
+
+## Git 仓库
+
+本地仓库已初始化并完成首次提交（分支 `main`），提交作者：李森航 <241411040107@xyu.edu.cn>。
+
+推送远程仓库：
+
+```bash
+git remote add origin https://github.com/<你的账号>/pet-feeding-platform.git
+git push -u origin main
+```
+
+Windows 下也可直接双击 `推送到远程仓库.bat`，粘贴仓库地址即可。
