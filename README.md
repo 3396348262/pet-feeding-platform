@@ -66,13 +66,8 @@ Windows 下也可直接双击 `启动平台.bat`，按菜单选择 MySQL 模式�
 
 ## Git 仓库
 
-本地仓库已初始化并完成首次提交（分支 `main`），提交作者：李森航 <241411040107@xyu.edu.cn>。
-
-推送远程仓库：
+远程仓库（公开）：https://github.com/3396348262/pet-feeding-platform
 
 ```bash
-git remote add origin https://github.com/<你的账号>/pet-feeding-platform.git
-git push -u origin main
+git clone https://github.com/3396348262/pet-feeding-platform.git
 ```
-
-Windows 下也可直接双击 `推送到远程仓库.bat`，粘贴仓库地址即可。
