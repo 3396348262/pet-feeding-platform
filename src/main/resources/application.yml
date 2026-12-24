@@ -1,0 +1,38 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: pet-feeding-platform
+  datasource:
+    # 先执行 db/init.sql 创建库 pet_feeding，再按本机修改账号密码
+    url: jdbc:mysql://localhost:3306/pet_feeding?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.lisenhang.petfeeding.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    # 需要看 SQL 时把下面一行放开，并在 logging.level 里把 mapper 调成 debug
+    # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+app:
+  map:
+    # 可选：填高德 Web 服务 key 后地址解析走高德；留空则用 OpenStreetMap
+    amap-key: ""
+
+logging:
+  level:
+    com.lisenhang.petfeeding: info
+    com.lisenhang.petfeeding.mapper: info

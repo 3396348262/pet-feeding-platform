@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lisenhang.petfeeding.mapper.FeedRecordMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_feed_record (station_id, feed_date, period, operator_id, feed_time)
+        VALUES (#{stationId}, #{feedDate}, #{period}, #{operatorId}, #{feedTime})
+    </insert>
+
+    <delete id="deleteOne">
+        DELETE FROM t_feed_record
+        WHERE station_id = #{stationId}
+          AND feed_date = #{feedDate}
+          AND period = #{period}
+    </delete>
+
+    <select id="selectRecent" resultType="com.lisenhang.petfeeding.dto.FeedRecordVO">
+        SELECT r.station_id AS stationId,
+               s.station_name AS stationName,
+               r.period AS period,
+               u.real_name AS operatorName,
+               r.feed_time AS feedTime
+        FROM t_feed_record r
+                 LEFT JOIN t_station s ON s.id = r.station_id
+                 LEFT JOIN t_user u ON u.id = r.operator_id
+        ORDER BY r.feed_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByDateSince" resultType="com.lisenhang.petfeeding.dto.DateCount">
+        SELECT feed_date AS feedDate, COUNT(*) AS cnt
+        FROM t_feed_record
+        WHERE feed_date &gt;= #{startDate}
+        GROUP BY feed_date
+        ORDER BY feed_date
+    </select>
+
+    <select id="fedDaysSince" resultType="com.lisenhang.petfeeding.dto.FedDayStat">
+        SELECT r.station_id AS stationId,
+               s.station_name AS stationName,
+               COUNT(DISTINCT r.feed_date) AS fedDays
+        FROM t_feed_record r
+                 LEFT JOIN t_station s ON s.id = r.station_id
+        WHERE r.feed_date &gt;= #{startDate}
+        GROUP BY r.station_id, s.station_name
+    </select>
+
+    <delete id="deleteByStation">
+        DELETE FROM t_feed_record WHERE station_id = #{stationId}
+    </delete>
+</mapper>

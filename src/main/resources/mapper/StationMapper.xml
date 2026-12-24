@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lisenhang.petfeeding.mapper.StationMapper">
+
+    <resultMap id="StationMap" type="com.lisenhang.petfeeding.entity.Station">
+        <id column="id" property="id"/>
+        <result column="station_name" property="stationName"/>
+        <result column="station_address" property="stationAddress"/>
+        <result column="morning_fed" property="morningFed"/>
+        <result column="noon_fed" property="noonFed"/>
+        <result column="evening_fed" property="eveningFed"/>
+        <result column="latitude" property="latitude"/>
+        <result column="longitude" property="longitude"/>
+        <result column="state_date" property="stateDate"/>
+        <result column="last_feed_time" property="lastFeedTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Columns">
+        id, station_name, station_address, morning_fed, noon_fed, evening_fed,
+        latitude, longitude, state_date, last_feed_time, create_by, create_time, update_time
+    </sql>
+
+    <select id="selectList" resultMap="StationMap">
+        SELECT
+        <include refid="Columns"/>
+        FROM t_station
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (station_name LIKE CONCAT('%', #{keyword}, '%')
+                OR station_address LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="unfedOnly">
+                AND (morning_fed = 0 OR noon_fed = 0 OR evening_fed = 0)
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectById" resultMap="StationMap">
+        SELECT
+        <include refid="Columns"/>
+        FROM t_station WHERE id = #{id}
+    </select>
+
+    <select id="selectByName" resultMap="StationMap">
+        SELECT
+        <include refid="Columns"/>
+        FROM t_station WHERE station_name = #{name}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_station (station_name, station_address, morning_fed, noon_fed, evening_fed,
+                               latitude, longitude, state_date, last_feed_time, create_by,
+                               create_time, update_time)
+        VALUES (#{stationName}, #{stationAddress}, #{morningFed}, #{noonFed}, #{eveningFed},
+                #{latitude}, #{longitude}, #{stateDate}, #{lastFeedTime}, #{createBy},
+                #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="update">
+        UPDATE t_station
+        SET station_name     = #{stationName},
+            station_address  = #{stationAddress},
+            morning_fed      = #{morningFed},
+            noon_fed         = #{noonFed},
+            evening_fed      = #{eveningFed},
+            latitude         = #{latitude},
+            longitude        = #{longitude},
+            state_date       = #{stateDate},
+            last_feed_time   = #{lastFeedTime},
+            update_time      = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_station WHERE id = #{id}
+    </delete>
+
+    <!-- 跨天复位：昨天及更早的三餐状态清零 -->
+    <update id="resetStateBefore">
+        UPDATE t_station
+        SET morning_fed = 0,
+            noon_fed = 0,
+            evening_fed = 0,
+            state_date = #{today}
+        WHERE state_date IS NULL OR state_date &lt; #{today}
+    </update>
+
+    <update id="updateFeedState">
+        UPDATE t_station
+        SET morning_fed    = #{morningFed},
+            noon_fed       = #{noonFed},
+            evening_fed    = #{eveningFed},
+            last_feed_time = #{lastFeedTime},
+            state_date     = #{stateDate},
+            update_time    = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM t_station
+    </select>
+</mapper>

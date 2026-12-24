@@ -1,0 +1,35 @@
+# 自测配置：不装 MySQL 也能先跑起来看界面（数据重启清空）
+# 启动：java -jar pet-feeding-platform.jar --spring.profiles.active=h2
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:pet_feeding;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/h2-schema.sql
+      data-locations: classpath:db/h2-data.sql
+      continue-on-error: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.lisenhang.petfeeding.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  map:
+    amap-key: ""
+
+logging:
+  level:
+    com.lisenhang.petfeeding: info
