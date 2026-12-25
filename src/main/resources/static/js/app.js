@@ -43,6 +43,33 @@ function emptyForm() {
     };
 }
 
+/** 动物档案表单，stationId 用空串表示“未选择”，提交前再转数字 */
+function emptyAnimalForm() {
+    return {
+        id: null,
+        stationId: '',
+        animalName: '',
+        species: '猫',
+        gender: '未知',
+        sterilized: false,
+        vaccinated: false,
+        healthNote: '',
+        adoptable: false
+    };
+}
+
+/** 领养公告表单 */
+function emptyAdoptionForm() {
+    return {
+        id: null,
+        animalId: '',
+        title: '',
+        description: '',
+        contact: '',
+        status: 'OPEN'
+    };
+}
+
 createApp({
     data() {
         return {
@@ -85,7 +112,34 @@ createApp({
             resolving: false,
             submitting: false,
             deleteTarget: null,
+            deleting: false,
             busyId: null,
+
+            /* 动物档案 */
+            stationOptions: [],
+            animals: [],
+            animalPage: { page: 1, size: 8, total: 0 },
+            animalQuery: { keyword: '', stationId: '', adoptable: false },
+            animalStats: {},
+            animalOptions: [],
+            loadingAnimals: false,
+            animalDebounceTimer: null,
+            animalFormVisible: false,
+            animalForm: emptyAnimalForm(),
+            animalErrors: {},
+            submittingAnimal: false,
+
+            /* 领养公告 */
+            adoptions: [],
+            adoptPage: { page: 1, size: 9, total: 0 },
+            adoptQuery: { keyword: '', status: '' },
+            adoptStats: {},
+            loadingAdoptions: false,
+            adoptDebounceTimer: null,
+            adoptionFormVisible: false,
+            adoptionForm: emptyAdoptionForm(),
+            adoptionErrors: {},
+            submittingAdoption: false,
 
             toast: { text: '', type: 'ok' },
             toastTimer: null
@@ -94,7 +148,19 @@ createApp({
 
     computed: {
         viewTitle() {
-            return { work: '今日工作台', stations: '站台管理', dashboard: '数据看板' }[this.view];
+            return {
+                work: '今日工作台',
+                stations: '站台管理',
+                animals: '动物档案',
+                adoptions: '领养公告',
+                dashboard: '数据看板'
+            }[this.view];
+        },
+        animalTotalPages() {
+            return Math.max(1, Math.ceil(this.animalPage.total / this.animalPage.size));
+        },
+        adoptTotalPages() {
+            return Math.max(1, Math.ceil(this.adoptPage.total / this.adoptPage.size));
         },
         myLocationText() {
             return this.myLocation ? this.myLocation.lat.toFixed(4) + ', ' + this.myLocation.lng.toFixed(4) : '';
@@ -278,6 +344,12 @@ createApp({
             this.view = view;
             if (view === 'stations') {
                 await this.loadStations();
+            } else if (view === 'animals') {
+                this.stationOptions = this.all.length ? this.all : await this.loadStationOptions();
+                await Promise.all([this.loadAnimals(), this.loadAnimalStats()]);
+            } else if (view === 'adoptions') {
+                this.stationOptions = this.all.length ? this.all : await this.loadStationOptions();
+                await Promise.all([this.loadAdoptions(), this.loadAdoptionStats(), this.loadAnimalStats()]);
             } else if (view === 'dashboard') {
                 await this.loadDashboard();
             } else {
@@ -526,26 +598,337 @@ createApp({
             );
         },
 
+        /* ------------------------------------------------ 动物档案 */
+        async loadStationOptions() {
+            try {
+                this.stationOptions = await api('/api/stations/all');
+                return this.stationOptions;
+            } catch (e) {
+                this.showToast(e.message, 'err');
+                return [];
+            }
+        },
+
+        async loadAnimalStats() {
+            try {
+                this.animalStats = await api('/api/animals/stats');
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            }
+        },
+
+        async loadAnimals() {
+            this.loadingAnimals = true;
+            try {
+                const params = new URLSearchParams();
+                params.set('page', this.animalPage.page);
+                params.set('size', this.animalPage.size);
+                if (this.animalQuery.keyword.trim()) {
+                    params.set('keyword', this.animalQuery.keyword.trim());
+                }
+                if (this.animalQuery.stationId !== '' && this.animalQuery.stationId !== null) {
+                    params.set('stationId', this.animalQuery.stationId);
+                }
+                if (this.animalQuery.adoptable) {
+                    params.set('adoptable', 'true');
+                }
+                const data = await api('/api/animals?' + params.toString());
+                this.animals = data.list;
+                this.animalPage.total = data.total;
+                this.animalPage.page = data.page;
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            } finally {
+                this.loadingAnimals = false;
+            }
+        },
+
+        reloadAnimals() {
+            this.animalPage.page = 1;
+            this.loadAnimals();
+        },
+
+        debouncedAnimals() {
+            clearTimeout(this.animalDebounceTimer);
+            this.animalDebounceTimer = setTimeout(() => this.reloadAnimals(), 300);
+        },
+
+        animalsGoPage(p) {
+            this.animalPage.page = p;
+            this.loadAnimals();
+        },
+
+        openAnimalCreate() {
+            this.animalForm = emptyAnimalForm();
+            if (this.animalQuery.stationId !== '') {
+                this.animalForm.stationId = this.animalQuery.stationId;
+            }
+            this.animalErrors = {};
+            this.animalFormVisible = true;
+        },
+
+        openAnimalEdit(a) {
+            this.animalForm = {
+                id: a.id,
+                stationId: a.stationId,
+                animalName: a.animalName,
+                species: a.species,
+                gender: a.gender || '未知',
+                sterilized: a.sterilized,
+                vaccinated: a.vaccinated,
+                healthNote: a.healthNote,
+                adoptable: a.adoptable
+            };
+            this.animalErrors = {};
+            this.animalFormVisible = true;
+        },
+
+        closeAnimalForm() {
+            this.animalFormVisible = false;
+        },
+
+        validateAnimalForm() {
+            const errors = {};
+            if (this.animalForm.stationId === '' || this.animalForm.stationId === null) {
+                errors.stationId = '请选择所属站台';
+            }
+            if (!this.animalForm.animalName.trim()) {
+                errors.animalName = '动物昵称不能为空';
+            }
+            this.animalErrors = errors;
+            return Object.keys(errors).length === 0;
+        },
+
+        async submitAnimalForm() {
+            if (!this.validateAnimalForm()) {
+                this.showToast('请先补全必填项', 'err');
+                return;
+            }
+            this.submittingAnimal = true;
+            const payload = {
+                stationId: Number(this.animalForm.stationId),
+                animalName: this.animalForm.animalName.trim(),
+                species: this.animalForm.species,
+                gender: this.animalForm.gender,
+                sterilized: this.animalForm.sterilized,
+                vaccinated: this.animalForm.vaccinated,
+                healthNote: this.animalForm.healthNote.trim(),
+                adoptable: this.animalForm.adoptable
+            };
+            try {
+                if (this.animalForm.id) {
+                    await api('/api/animals/' + this.animalForm.id, { method: 'PUT', body: JSON.stringify(payload) });
+                    this.showToast('动物档案已更新', 'ok');
+                } else {
+                    await api('/api/animals', { method: 'POST', body: JSON.stringify(payload) });
+                    this.showToast('动物档案已添加', 'ok');
+                }
+                this.animalFormVisible = false;
+                await Promise.all([this.loadAnimals(), this.loadAnimalStats()]);
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            } finally {
+                this.submittingAnimal = false;
+            }
+        },
+
+        askDeleteAnimal(a) {
+            this.deleteTarget = {
+                type: 'animal',
+                id: a.id,
+                name: a.animalName,
+                title: '删除动物档案',
+                hint: '该动物的档案会从列表中移除，操作不可撤销。'
+            };
+        },
+
+        /* ------------------------------------------------ 领养公告 */
+        async loadAdoptionStats() {
+            try {
+                this.adoptStats = await api('/api/adoptions/stats');
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            }
+        },
+
+        async loadAdoptions() {
+            this.loadingAdoptions = true;
+            try {
+                const params = new URLSearchParams();
+                params.set('page', this.adoptPage.page);
+                params.set('size', this.adoptPage.size);
+                if (this.adoptQuery.keyword.trim()) {
+                    params.set('keyword', this.adoptQuery.keyword.trim());
+                }
+                if (this.adoptQuery.status) {
+                    params.set('status', this.adoptQuery.status);
+                }
+                const data = await api('/api/adoptions?' + params.toString());
+                this.adoptions = data.list;
+                this.adoptPage.total = data.total;
+                this.adoptPage.page = data.page;
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            } finally {
+                this.loadingAdoptions = false;
+            }
+        },
+
+        reloadAdoptions() {
+            this.adoptPage.page = 1;
+            this.loadAdoptions();
+        },
+
+        debouncedAdoptions() {
+            clearTimeout(this.adoptDebounceTimer);
+            this.adoptDebounceTimer = setTimeout(() => this.reloadAdoptions(), 300);
+        },
+
+        adoptionsGoPage(p) {
+            this.adoptPage.page = p;
+            this.loadAdoptions();
+        },
+
+        /** 动物下拉：只取一次，发布公告时复用 */
+        async ensureAnimalOptions() {
+            if (this.animalOptions.length) {
+                return;
+            }
+            try {
+                this.animalOptions = await api('/api/animals/all');
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            }
+        },
+
+        async openAdoptionCreate() {
+            await this.ensureAnimalOptions();
+            this.adoptionForm = emptyAdoptionForm();
+            this.adoptionErrors = {};
+            this.adoptionFormVisible = true;
+        },
+
+        async openAdoptionEdit(ad) {
+            await this.ensureAnimalOptions();
+            this.adoptionForm = {
+                id: ad.id,
+                animalId: ad.animalId,
+                title: ad.title,
+                description: ad.description,
+                contact: ad.contact,
+                status: ad.status
+            };
+            this.adoptionErrors = {};
+            this.adoptionFormVisible = true;
+        },
+
+        closeAdoptionForm() {
+            this.adoptionFormVisible = false;
+        },
+
+        validateAdoptionForm() {
+            const errors = {};
+            if (this.adoptionForm.animalId === '' || this.adoptionForm.animalId === null) {
+                errors.animalId = '请选择要领养的动物';
+            }
+            if (!this.adoptionForm.title.trim()) {
+                errors.title = '公告标题不能为空';
+            }
+            if (!this.adoptionForm.contact.trim()) {
+                errors.contact = '请留下联系方式';
+            }
+            this.adoptionErrors = errors;
+            return Object.keys(errors).length === 0;
+        },
+
+        async submitAdoptionForm() {
+            if (!this.validateAdoptionForm()) {
+                this.showToast('请先补全必填项', 'err');
+                return;
+            }
+            this.submittingAdoption = true;
+            const payload = {
+                animalId: Number(this.adoptionForm.animalId),
+                title: this.adoptionForm.title.trim(),
+                description: this.adoptionForm.description.trim(),
+                contact: this.adoptionForm.contact.trim(),
+                status: this.adoptionForm.status
+            };
+            try {
+                if (this.adoptionForm.id) {
+                    await api('/api/adoptions/' + this.adoptionForm.id, { method: 'PUT', body: JSON.stringify(payload) });
+                    this.showToast('领养公告已更新', 'ok');
+                } else {
+                    await api('/api/adoptions', { method: 'POST', body: JSON.stringify(payload) });
+                    this.showToast('领养公告已发布', 'ok');
+                }
+                this.adoptionFormVisible = false;
+                await Promise.all([this.loadAdoptions(), this.loadAdoptionStats(), this.loadAnimalStats()]);
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            } finally {
+                this.submittingAdoption = false;
+            }
+        },
+
+        async changeAdoptionStatus(ad, status) {
+            try {
+                await api('/api/adoptions/' + ad.id + '/status?status=' + status, { method: 'PATCH' });
+                this.showToast(status === 'DONE' ? '已标记为领养成功' : '公告已重新上架', 'ok');
+                await Promise.all([this.loadAdoptions(), this.loadAdoptionStats(), this.loadAnimalStats()]);
+            } catch (e) {
+                this.showToast(e.message, 'err');
+            }
+        },
+
+        askDeleteAdoption(ad) {
+            this.deleteTarget = {
+                type: 'adoption',
+                id: ad.id,
+                name: ad.title,
+                title: '删除领养公告',
+                hint: '删除后公告不再展示，操作不可撤销。'
+            };
+        },
+
         /* ------------------------------------------------ 删除 */
         askDelete(s) {
-            this.deleteTarget = s;
+            this.deleteTarget = {
+                type: 'station',
+                id: s.id,
+                name: s.stationName,
+                title: '删除站台',
+                hint: '该站台的历史投喂记录也会一并清除，操作不可撤销。'
+            };
         },
 
         async doDelete() {
             if (!this.deleteTarget) {
                 return;
             }
-            this.submitting = true;
+            const target = this.deleteTarget;
+            const urls = { station: '/api/stations/', animal: '/api/animals/', adoption: '/api/adoptions/' };
+            this.deleting = true;
             try {
-                await api('/api/stations/' + this.deleteTarget.id, { method: 'DELETE' });
-                this.showToast('站台已删除', 'ok');
+                await api((urls[target.type] || urls.station) + target.id, { method: 'DELETE' });
                 this.deleteTarget = null;
-                await this.bootstrap();
-                await this.loadStations();
+                if (target.type === 'animal') {
+                    this.showToast('动物档案已删除', 'ok');
+                    await Promise.all([this.loadAnimals(), this.loadAnimalStats()]);
+                } else if (target.type === 'adoption') {
+                    this.showToast('领养公告已删除', 'ok');
+                    await Promise.all([this.loadAdoptions(), this.loadAdoptionStats(), this.loadAnimalStats()]);
+                } else {
+                    this.showToast('站台已删除', 'ok');
+                    await this.bootstrap();
+                    if (this.view === 'stations') {
+                        await this.loadStations();
+                    }
+                }
             } catch (e) {
                 this.showToast(e.message, 'err');
             } finally {
-                this.submitting = false;
+                this.deleting = false;
             }
         },
 

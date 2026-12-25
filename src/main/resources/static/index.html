@@ -91,6 +91,25 @@
                     </svg>
                     站台管理
                 </button>
+                <button class="nav-item" :class="{ active: view === 'animals' }" @click="switchView('animals')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <ellipse cx="7" cy="9" rx="2.1" ry="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <ellipse cx="17" cy="9" rx="2.1" ry="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <ellipse cx="3.8" cy="14.6" rx="1.7" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <ellipse cx="20.2" cy="14.6" rx="1.7" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M12 13c-2.8 0-5 2.3-5 4.6 0 1.7 1.4 2.8 3.1 2.8.7 0 1.2-.3 1.9-.3s1.2.3 1.9.3c1.7 0 3.1-1.1 3.1-2.8 0-2.3-2.2-4.6-5-4.6z"
+                              fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    </svg>
+                    动物档案
+                </button>
+                <button class="nav-item" :class="{ active: view === 'adoptions' }" @click="switchView('adoptions')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M7 4h10a2 2 0 0 1 2 2v14l-7-3.6L5 20V6a2 2 0 0 1 2-2z"
+                              fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M9 9h6M9 12.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    领养公告
+                </button>
                 <button class="nav-item" :class="{ active: view === 'dashboard' }" @click="switchView('dashboard')">
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                         <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -370,6 +389,172 @@
                 </div>
             </section>
 
+            <!-- ---------------------- 动物档案 ---------------------- -->
+            <section class="view" v-if="view === 'animals'">
+                <div class="toolbar">
+                    <div class="search-field">
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                            <path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                        <input type="text" v-model="animalQuery.keyword" @input="debouncedAnimals"
+                               placeholder="搜索动物昵称或种类">
+                    </div>
+                    <select v-model="animalQuery.stationId" @change="reloadAnimals">
+                        <option value="">全部站台</option>
+                        <option v-for="s in stationOptions" :key="s.id" :value="s.id">{{ s.stationName }}</option>
+                    </select>
+                    <label class="check-inline">
+                        <input type="checkbox" v-model="animalQuery.adoptable" @change="reloadAnimals">
+                        <span>只看可领养</span>
+                    </label>
+                    <button class="btn btn-primary btn-small" @click="openAnimalCreate">添加动物档案</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th style="width: 24%">昵称 / 种类</th>
+                            <th style="width: 8%">性别</th>
+                            <th style="width: 22%">所属站台</th>
+                            <th style="width: 16%">绝育 / 疫苗</th>
+                            <th style="width: 14%">领养状态</th>
+                            <th style="width: 16%">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr v-if="loadingAnimals">
+                            <td colspan="6" class="table-state">正在读取动物档案…</td>
+                        </tr>
+                        <tr v-else-if="animals.length === 0">
+                            <td colspan="6" class="table-state">
+                                {{ animalQuery.keyword ? '没有匹配的动物，换个关键词试试。' : '还没有动物档案，先为某个站台登记一只吧。' }}
+                            </td>
+                        </tr>
+                        <tr v-for="a in animals" :key="a.id" v-else>
+                            <td>
+                                <div class="cell-strong">{{ a.animalName }}</div>
+                                <div class="cell-note">{{ a.species }} · {{ a.healthNote || '暂无健康备注' }}</div>
+                            </td>
+                            <td>{{ a.gender }}</td>
+                            <td class="cell-addr">{{ a.stationName }}</td>
+                            <td>
+                                <div class="mini-chips">
+                                    <span class="mini-chip" :class="{ on: a.sterilized }">绝育</span>
+                                    <span class="mini-chip" :class="{ on: a.vaccinated }">疫苗</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="tag" :class="a.adoptable ? 'tag-done' : 'tag-todo'">
+                                    {{ a.adoptable ? '可领养' : '暂不领养' }}
+                                </span>
+                            </td>
+                            <td>
+                                <button class="text-btn" @click="openAnimalEdit(a)">编辑</button>
+                                <button class="text-btn danger" @click="askDeleteAnimal(a)">删除</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pager" v-if="animalPage.total > 0">
+                    <span>共 {{ animalPage.total }} 只动物，第 {{ animalPage.page }} / {{ animalTotalPages }} 页</span>
+                    <div class="pager-btns">
+                        <button class="btn btn-outline btn-small" :disabled="animalPage.page <= 1"
+                                @click="animalsGoPage(animalPage.page - 1)">上一页</button>
+                        <button class="btn btn-outline btn-small" :disabled="animalPage.page >= animalTotalPages"
+                                @click="animalsGoPage(animalPage.page + 1)">下一页</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------------------- 领养公告 ---------------------- -->
+            <section class="view" v-if="view === 'adoptions'">
+                <div class="metrics">
+                    <div class="metric">
+                        <span class="metric-label">待领养公告</span>
+                        <strong class="warn">{{ adoptStats.open || 0 }}</strong>
+                        <span class="metric-note">正在等待爱心人士</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">已领养</span>
+                        <strong class="ok">{{ adoptStats.done || 0 }}</strong>
+                        <span class="metric-note">已经找到新家</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">已下架</span>
+                        <strong>{{ adoptStats.closed || 0 }}</strong>
+                        <span class="metric-note">暂停对外发布</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">动物档案</span>
+                        <strong>{{ animalStats.total || 0 }}</strong>
+                        <span class="metric-note">其中 {{ animalStats.adoptable || 0 }} 只可领养</span>
+                    </div>
+                </div>
+
+                <div class="toolbar">
+                    <div class="search-field">
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                            <path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                        <input type="text" v-model="adoptQuery.keyword" @input="debouncedAdoptions"
+                               placeholder="搜索公告标题或正文">
+                    </div>
+                    <select v-model="adoptQuery.status" @change="reloadAdoptions">
+                        <option value="">全部状态</option>
+                        <option value="OPEN">待领养</option>
+                        <option value="DONE">已领养</option>
+                        <option value="CLOSED">已下架</option>
+                    </select>
+                    <button class="btn btn-primary btn-small" @click="openAdoptionCreate">发布领养公告</button>
+                </div>
+
+                <div class="state-line" v-if="loadingAdoptions">正在读取领养公告…</div>
+                <div class="state-line" v-else-if="adoptions.length === 0">
+                    还没有领养公告。先在动物档案里登记动物，再到这里发布。
+                </div>
+                <div class="adopt-grid" v-else>
+                    <article class="adopt-card" v-for="ad in adoptions" :key="ad.id">
+                        <header class="adopt-head">
+                            <h3>{{ ad.title }}</h3>
+                            <span class="tag"
+                                  :class="ad.status === 'OPEN' ? 'tag-todo' : (ad.status === 'DONE' ? 'tag-done' : 'tag-mute')">
+                                {{ ad.statusLabel }}
+                            </span>
+                        </header>
+                        <div class="adopt-meta">
+                            <span>{{ ad.animalName }} · {{ ad.species }}</span>
+                            <span>{{ ad.stationName }}</span>
+                            <span>{{ ad.publishTime }}</span>
+                        </div>
+                        <p class="adopt-desc">{{ ad.description || '暂无详细说明' }}</p>
+                        <p class="adopt-contact">联系方式：{{ ad.contact }}</p>
+                        <footer class="adopt-foot">
+                            <button class="text-btn" @click="openAdoptionEdit(ad)">编辑</button>
+                            <button class="text-btn" v-if="ad.status !== 'DONE'" @click="changeAdoptionStatus(ad, 'DONE')">
+                                标记已领养
+                            </button>
+                            <button class="text-btn" v-else @click="changeAdoptionStatus(ad, 'OPEN')">重新上架</button>
+                            <button class="text-btn danger" @click="askDeleteAdoption(ad)">删除</button>
+                        </footer>
+                    </article>
+                </div>
+
+                <div class="pager" v-if="adoptPage.total > 0">
+                    <span>共 {{ adoptPage.total }} 条公告，第 {{ adoptPage.page }} / {{ adoptTotalPages }} 页</span>
+                    <div class="pager-btns">
+                        <button class="btn btn-outline btn-small" :disabled="adoptPage.page <= 1"
+                                @click="adoptionsGoPage(adoptPage.page - 1)">上一页</button>
+                        <button class="btn btn-outline btn-small" :disabled="adoptPage.page >= adoptTotalPages"
+                                @click="adoptionsGoPage(adoptPage.page + 1)">下一页</button>
+                    </div>
+                </div>
+            </section>
+
             <!-- ---------------------- 数据看板 ---------------------- -->
             <section class="view" v-if="view === 'dashboard'">
                 <div class="state-line" v-if="loadingDashboard">正在汇总数据…</div>
@@ -524,14 +709,151 @@
         </aside>
     </div>
 
+    <!-- ============================ 动物档案抽屉 ============================ -->
+    <div class="drawer-mask" v-if="animalFormVisible" @click.self="closeAnimalForm">
+        <aside class="drawer">
+            <header class="drawer-head">
+                <h2>{{ animalForm.id ? '编辑动物档案' : '添加动物档案' }}</h2>
+                <button class="icon-btn" @click="closeAnimalForm" title="关闭">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </header>
+
+            <div class="drawer-body">
+                <label class="field">
+                    <span>所属站台 <i>*</i></span>
+                    <select v-model="animalForm.stationId">
+                        <option value="">请选择站台</option>
+                        <option v-for="s in stationOptions" :key="s.id" :value="s.id">{{ s.stationName }}</option>
+                    </select>
+                    <em class="field-error" v-if="animalErrors.stationId">{{ animalErrors.stationId }}</em>
+                </label>
+
+                <label class="field">
+                    <span>动物昵称 <i>*</i></span>
+                    <input type="text" v-model="animalForm.animalName" maxlength="32" placeholder="例如：大橘">
+                    <em class="field-error" v-if="animalErrors.animalName">{{ animalErrors.animalName }}</em>
+                </label>
+
+                <div class="coord-row">
+                    <label class="field">
+                        <span>种类 <i>*</i></span>
+                        <select v-model="animalForm.species">
+                            <option value="猫">猫</option>
+                            <option value="狗">狗</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>性别</span>
+                        <select v-model="animalForm.gender">
+                            <option value="未知">未知</option>
+                            <option value="公">公</option>
+                            <option value="母">母</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="field">
+                    <span>健康状况</span>
+                    <div class="check-row">
+                        <label class="check"><input type="checkbox" v-model="animalForm.sterilized"><span>已绝育</span></label>
+                        <label class="check"><input type="checkbox" v-model="animalForm.vaccinated"><span>已接种疫苗</span></label>
+                        <label class="check"><input type="checkbox" v-model="animalForm.adoptable"><span>可领养</span></label>
+                    </div>
+                </div>
+
+                <label class="field">
+                    <span>健康与性格备注</span>
+                    <textarea rows="3" v-model="animalForm.healthNote" maxlength="255"
+                              placeholder="例如：亲人，见人就蹭腿；皮肤病正在观察"></textarea>
+                </label>
+
+                <p class="coord-hint">发布领养公告时，系统会自动把这只动物标记为可领养。</p>
+            </div>
+
+            <footer class="drawer-foot">
+                <button class="btn btn-ghost" @click="closeAnimalForm">取消</button>
+                <button class="btn btn-primary" @click="submitAnimalForm" :disabled="submittingAnimal">
+                    {{ submittingAnimal ? '保存中…' : '保存' }}
+                </button>
+            </footer>
+        </aside>
+    </div>
+
+    <!-- ============================ 领养公告抽屉 ============================ -->
+    <div class="drawer-mask" v-if="adoptionFormVisible" @click.self="closeAdoptionForm">
+        <aside class="drawer">
+            <header class="drawer-head">
+                <h2>{{ adoptionForm.id ? '编辑领养公告' : '发布领养公告' }}</h2>
+                <button class="icon-btn" @click="closeAdoptionForm" title="关闭">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </header>
+
+            <div class="drawer-body">
+                <label class="field">
+                    <span>要领养的动物 <i>*</i></span>
+                    <select v-model="adoptionForm.animalId">
+                        <option value="">请选择动物档案</option>
+                        <option v-for="a in animalOptions" :key="a.id" :value="a.id">
+                            {{ a.animalName }}（{{ a.species }} · {{ a.stationName }}）
+                        </option>
+                    </select>
+                    <em class="field-error" v-if="adoptionErrors.animalId">{{ adoptionErrors.animalId }}</em>
+                </label>
+
+                <label class="field">
+                    <span>公告标题 <i>*</i></span>
+                    <input type="text" v-model="adoptionForm.title" maxlength="64" placeholder="例如：亲人橘猫大橘求领养">
+                    <em class="field-error" v-if="adoptionErrors.title">{{ adoptionErrors.title }}</em>
+                </label>
+
+                <label class="field">
+                    <span>公告正文</span>
+                    <textarea rows="4" v-model="adoptionForm.description" maxlength="600"
+                              placeholder="性格、生活习惯、健康状况，以及对领养人的要求"></textarea>
+                </label>
+
+                <label class="field">
+                    <span>联系方式 <i>*</i></span>
+                    <input type="text" v-model="adoptionForm.contact" maxlength="64" placeholder="例如：王小雨 · 微信 xywang2024">
+                    <em class="field-error" v-if="adoptionErrors.contact">{{ adoptionErrors.contact }}</em>
+                </label>
+
+                <label class="field">
+                    <span>公告状态</span>
+                    <select v-model="adoptionForm.status">
+                        <option value="OPEN">待领养</option>
+                        <option value="DONE">已领养</option>
+                        <option value="CLOSED">已下架</option>
+                    </select>
+                </label>
+            </div>
+
+            <footer class="drawer-foot">
+                <button class="btn btn-ghost" @click="closeAdoptionForm">取消</button>
+                <button class="btn btn-primary" @click="submitAdoptionForm" :disabled="submittingAdoption">
+                    {{ submittingAdoption ? '保存中…' : '保存' }}
+                </button>
+            </footer>
+        </aside>
+    </div>
+
     <!-- ============================ 删除确认 ============================ -->
     <div class="modal-mask" v-if="deleteTarget" @click.self="deleteTarget = null">
         <div class="modal">
-            <h2>删除站台</h2>
-            <p>确定删除“<b>{{ deleteTarget.stationName }}</b>”吗？该站台的历史投喂记录也会一并清除，操作不可撤销。</p>
+            <h2>{{ deleteTarget.title }}</h2>
+            <p>确定删除“<b>{{ deleteTarget.name }}</b>”吗？{{ deleteTarget.hint }}</p>
             <div class="modal-foot">
                 <button class="btn btn-ghost" @click="deleteTarget = null">取消</button>
-                <button class="btn btn-danger" @click="doDelete" :disabled="submitting">确认删除</button>
+                <button class="btn btn-danger" @click="doDelete" :disabled="deleting">
+                    {{ deleting ? '删除中…' : '确认删除' }}
+                </button>
             </div>
         </div>
     </div>

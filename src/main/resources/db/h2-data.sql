@@ -48,3 +48,20 @@ VALUES
        (2, DATEADD('DAY', 0, CURRENT_DATE), 'noon', 1, TIMESTAMPADD(HOUR, 12, TIMESTAMPADD(MINUTE, 10, CAST(CURRENT_DATE AS TIMESTAMP)))),
        (4, DATEADD('DAY', 0, CURRENT_DATE), 'morning', 2, TIMESTAMPADD(HOUR, 7, TIMESTAMPADD(MINUTE, 25, CAST(CURRENT_DATE AS TIMESTAMP)))),
        (6, DATEADD('DAY', 0, CURRENT_DATE), 'noon', 2, TIMESTAMPADD(HOUR, 12, TIMESTAMPADD(MINUTE, 10, CAST(CURRENT_DATE AS TIMESTAMP))));
+
+INSERT INTO t_animal (station_id, animal_name, species, gender, sterilized, vaccinated,
+                      health_note, adoptable, create_by, create_time, update_time)
+VALUES (1, '大橘', '猫', '公', 1, 1, '在图书馆后门住了两年，亲人，见人就蹭腿，已绝育', 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (1, '煤球', '猫', '母', 0, 1, '全身黑，怕生，只在傍晚出来，正在预约绝育', 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (2, '阿黄', '狗', '公', 1, 1, '一食堂的常客，性格憨厚，会坐下握手，适合有院子的家庭', 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (3, '花花', '猫', '母', 0, 0, '狸花，警惕性高，需要耐心慢慢接触', 0, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (4, '豆豆', '猫', '母', 1, 1, '三花，粘人，喜欢被摸下巴，体检一切正常', 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (5, '黑豆', '狗', '公', 0, 1, '东操场的看门狗，跑得快，精力旺盛', 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO t_adoption (animal_id, title, description, contact, status, create_by, publish_time, update_time)
+VALUES (3, '一食堂的阿黄找新家',
+        '阿黄是校园里最稳重的狗狗，从不乱叫，会坐下和握手。已完成绝育和疫苗，希望找一个有院子或每天能遛两次的家庭，愿意接受回访。',
+        '王小雨 · 微信 xywang2024', 'OPEN', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       (5, '亲人三花猫豆豆求领养',
+        '豆豆不到一岁，体检健康、已绝育。性格粘人，适合公寓饲养。领养需自备猫砂盆与猫粮，承诺不弃养、不放养。',
+        '李森航 · 电话 0376-0000000', 'OPEN', 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

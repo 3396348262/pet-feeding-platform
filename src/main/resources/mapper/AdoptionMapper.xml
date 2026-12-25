@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lisenhang.petfeeding.mapper.AdoptionMapper">
+
+    <sql id="whereClause">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%')
+                     OR description LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <sql id="baseColumns">
+        id, animal_id, title, description, contact, status,
+        create_by, publish_time, update_time
+    </sql>
+
+    <select id="selectList" resultType="Adoption">
+        SELECT <include refid="baseColumns"/>
+        FROM t_adoption
+        <include refid="whereClause"/>
+        ORDER BY publish_time DESC, id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*) FROM t_adoption
+        <include refid="whereClause"/>
+    </select>
+
+    <select id="selectById" resultType="Adoption">
+        SELECT <include refid="baseColumns"/>
+        FROM t_adoption WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_adoption (animal_id, title, description, contact, status,
+                                create_by, publish_time, update_time)
+        VALUES (#{animalId}, #{title}, #{description}, #{contact}, #{status},
+                #{createBy}, #{publishTime}, #{updateTime})
+    </insert>
+
+    <update id="update">
+        UPDATE t_adoption
+        SET animal_id    = #{animalId},
+            title        = #{title},
+            description  = #{description},
+            contact      = #{contact},
+            status       = #{status},
+            update_time  = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE t_adoption SET status = #{status}, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_adoption WHERE id = #{id}
+    </delete>
+
+    <select id="countByAnimal" resultType="long">
+        SELECT COUNT(*) FROM t_adoption WHERE animal_id = #{animalId}
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*) FROM t_adoption WHERE status = #{status}
+    </select>
+
+</mapper>

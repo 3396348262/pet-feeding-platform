@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lisenhang.petfeeding.mapper.AnimalMapper">
+
+    <!-- 公共筛选条件：关键词匹配昵称与种类，可按站台、只看可领养收窄 -->
+    <sql id="whereClause">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (animal_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR species LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="stationId != null">
+                AND station_id = #{stationId}
+            </if>
+            <if test="adoptable">
+                AND adoptable = 1
+            </if>
+        </where>
+    </sql>
+
+    <sql id="baseColumns">
+        id, station_id, animal_name, species, gender,
+        sterilized, vaccinated, health_note, adoptable,
+        create_by, create_time, update_time
+    </sql>
+
+    <select id="selectList" resultType="Animal">
+        SELECT <include refid="baseColumns"/>
+        FROM t_animal
+        <include refid="whereClause"/>
+        ORDER BY id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*) FROM t_animal
+        <include refid="whereClause"/>
+    </select>
+
+    <select id="selectAll" resultType="Animal">
+        SELECT <include refid="baseColumns"/>
+        FROM t_animal
+        <where>
+            <if test="stationId != null">
+                AND station_id = #{stationId}
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectById" resultType="Animal">
+        SELECT <include refid="baseColumns"/>
+        FROM t_animal WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_animal (station_id, animal_name, species, gender, sterilized, vaccinated,
+                              health_note, adoptable, create_by, create_time, update_time)
+        VALUES (#{stationId}, #{animalName}, #{species}, #{gender}, #{sterilized}, #{vaccinated},
+                #{healthNote}, #{adoptable}, #{createBy}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="update">
+        UPDATE t_animal
+        SET station_id  = #{stationId},
+            animal_name = #{animalName},
+            species     = #{species},
+            gender      = #{gender},
+            sterilized  = #{sterilized},
+            vaccinated  = #{vaccinated},
+            health_note = #{healthNote},
+            adoptable   = #{adoptable},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_animal WHERE id = #{id}
+    </delete>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM t_animal
+    </select>
+
+    <select id="countAdoptable" resultType="long">
+        SELECT COUNT(*) FROM t_animal WHERE adoptable = 1
+    </select>
+
+    <select id="countByStation" resultType="long">
+        SELECT COUNT(*) FROM t_animal WHERE station_id = #{stationId}
+    </select>
+
+</mapper>
